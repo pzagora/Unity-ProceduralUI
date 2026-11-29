@@ -15,6 +15,8 @@ namespace ProceduralUI.Editor
         private void OnEnable()
             => _gradient = new GradientInspector(serializedObject.FindProperty(GRADIENT_PROPERTY));
 
+        public override bool UseDefaultMargins() => false;
+
         public override VisualElement CreateInspectorGUI()
         {
             var root = InspectorLayout.Create();

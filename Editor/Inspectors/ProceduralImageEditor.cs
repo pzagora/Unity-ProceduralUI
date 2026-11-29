@@ -97,6 +97,8 @@ namespace ProceduralUI.Editor
             }
         }
 
+        public override bool UseDefaultMargins() => false;
+
         public override VisualElement CreateInspectorGUI()
         {
             var root = InspectorLayout.Create();

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.3]
+
+### Fixed
+
+- Match the shared inspector gutters on Procedural Image and UI Gradient.
+
 ## [1.1.2]
 
 - Use the shared Zagora inspector layout for Procedural Image and UI Gradient, including animated section headers.
