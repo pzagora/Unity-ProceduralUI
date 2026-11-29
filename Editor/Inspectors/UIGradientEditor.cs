@@ -1,4 +1,6 @@
+using Commons.Editor;
 using UnityEditor;
+using UnityEngine.UIElements;
 
 namespace ProceduralUI.Editor
 {
@@ -12,6 +14,13 @@ namespace ProceduralUI.Editor
 
         private void OnEnable()
             => _gradient = new GradientInspector(serializedObject.FindProperty(GRADIENT_PROPERTY));
+
+        public override VisualElement CreateInspectorGUI()
+        {
+            var root = InspectorLayout.Create();
+            _gradient.AddTo(root);
+            return root;
+        }
 
         public override void OnInspectorGUI()
         {

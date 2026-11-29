@@ -1,8 +1,15 @@
 using System.Collections.Generic;
+using System.Linq;
+using Commons.Editor;
 using UnityEditor;
 using UnityEditor.UI;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.UIElements;
+using Image = UnityEngine.UI.Image;
+using Slider = UnityEngine.UI.Slider;
+using Toggle = UnityEngine.UIElements.Toggle;
 
 namespace ProceduralUI.Editor
 {
@@ -90,6 +97,210 @@ namespace ProceduralUI.Editor
             }
         }
 
+        public override VisualElement CreateInspectorGUI()
+        {
+            var root = InspectorLayout.Create();
+            if (serializedObject.FindProperty("m_Script") is { } scriptProperty)
+            {
+                var script = InspectorLayout.Field(scriptProperty);
+                script.SetEnabled(false);
+                root.Add(script);
+            }
+            AddAppearance(root);
+            AddShape(root);
+            _gradient.AddTo(root);
+            _shadow.AddTo(root);
+            var interaction = InspectorSection.Add(root, INTERACTION, INTERACTION_STATE, BuildInteractionBadges);
+            var raycast = InspectorLayout.Checkbox(_raycastTarget);
+            raycast.RegisterValueChangedCallback(_ => raycast.schedule.Execute(() =>
+            {
+                foreach (var item in targets.OfType<Graphic>())
+                    item.SetRaycastDirty();
+            }));
+            interaction.Add(raycast);
+            interaction.Add(InspectorLayout.Field(serializedObject.FindProperty("m_RaycastPadding"), "Raycast Padding"));
+            AddMasking(root);
+            return root;
+        }
+
+        private void AddAppearance(VisualElement root)
+        {
+            var section = InspectorLayout.AddFoldoutSection(root, APPEARANCE, "ProceduralUI.Inspector.Appearance");
+            var sprite = InspectorLayout.AlignField(new ObjectField(SOURCE_SPRITE.text) { objectType = typeof(Sprite), allowSceneObjects = false });
+            section.Add(sprite);
+            section.Add(InspectorLayout.Field(m_Color));
+            section.Add(InspectorLayout.Field(m_Material));
+            var materialWarning = InspectorLayout.Hint(MATERIAL_WARNING);
+            section.Add(materialWarning);
+            section.Add(InspectorLayout.EnumDropdown(_type, "Image Type"));
+            var preserve = InspectorLayout.Checkbox(_preserveAspect);
+            var useMesh = InspectorLayout.Checkbox(_useSpriteMesh);
+            var nativeSize = InspectorLayout.ActionButton(NATIVE_SIZE, SetNativeSize);
+            section.Add(preserve);
+            section.Add(useMesh);
+            section.Add(nativeSize);
+            var fillCenter = InspectorLayout.Checkbox(serializedObject.FindProperty("m_FillCenter"));
+            var multiplier = InspectorLayout.Field(serializedObject.FindProperty("m_PixelsPerUnitMultiplier"));
+            section.Add(fillCenter);
+            section.Add(multiplier);
+            var borderWarning = new HelpBox("", HelpBoxMessageType.Warning);
+            section.Add(borderWarning);
+
+            var filled = new VisualElement();
+            section.Add(filled);
+            var method = serializedObject.FindProperty("m_FillMethod");
+            var originProperty = serializedObject.FindProperty("m_FillOrigin");
+            var methodField = InspectorLayout.EnumDropdown(method);
+            filled.Add(methodField);
+            var origin = new InspectorDropdown("Fill Origin");
+            filled.Add(origin);
+            var amount = InspectorLayout.Range(serializedObject.FindProperty("m_FillAmount"), 0, 1);
+            filled.Add(amount);
+            var clockwise = InspectorLayout.Checkbox(serializedObject.FindProperty("m_FillClockwise"), "Clockwise");
+            filled.Add(clockwise);
+            var drivenHint = InspectorLayout.Hint("Fill Amount is driven by a Slider.");
+            filled.Add(drivenHint);
+
+            sprite.RegisterValueChangedCallback(evt =>
+            {
+                serializedObject.UpdateIfRequiredOrScript();
+                _sprite.objectReferenceValue = evt.newValue as Sprite ?? ProceduralImageAssets.WhiteSprite;
+                serializedObject.ApplyModifiedProperties();
+                foreach (var item in targets)
+                    ((ProceduralImage)item).DisableSpriteOptimizations();
+                Refresh();
+            });
+            methodField.RegisterValueChangedCallback(_ =>
+            {
+                originProperty.intValue = 0;
+                serializedObject.ApplyModifiedProperties();
+                Refresh();
+            });
+            origin.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.newValue < 0)
+                    return;
+                originProperty.intValue = evt.newValue;
+                serializedObject.ApplyModifiedProperties();
+            });
+            section.TrackSerializedObjectValue(serializedObject, _ => Refresh());
+            section.RegisterCallback<ChangeEvent<int>>(_ => section.schedule.Execute(Refresh));
+            Refresh();
+
+            void Refresh()
+            {
+                var image = (ProceduralImage)target;
+                var source = _sprite.objectReferenceValue as Sprite;
+                var hasSource = source != null && source != ProceduralImageAssets.WhiteSprite;
+                sprite.SetValueWithoutNotify(hasSource ? source : null);
+                sprite.showMixedValue = _sprite.hasMultipleDifferentValues;
+                InspectorSection.SetVisible(materialWarning, m_Material.hasMultipleDifferentValues || m_Material.objectReferenceValue != null);
+                var type = _type.hasMultipleDifferentValues ? (Image.Type?)null : (Image.Type)_type.intValue;
+                var hasSimpleSize = type == Image.Type.Simple || type == Image.Type.Filled;
+                InspectorSection.SetVisible(preserve, hasSimpleSize);
+                InspectorSection.SetVisible(useMesh, type == Image.Type.Simple);
+                InspectorSection.SetVisible(nativeSize, hasSimpleSize);
+                nativeSize.SetEnabled(hasSource && !_sprite.hasMultipleDifferentValues);
+                var slicedOrTiled = type is Image.Type.Sliced or Image.Type.Tiled;
+                var showTiling = slicedOrTiled && (targets.Length == 1 || targets.All(item => ((Image)item).hasBorder));
+                InspectorSection.SetVisible(fillCenter, showTiling && image.hasBorder);
+                InspectorSection.SetVisible(multiplier, showTiling);
+                var noBorder = slicedOrTiled && source != null && !image.hasBorder;
+                var inefficientTiling = noBorder && type == Image.Type.Tiled &&
+                    (source.packed || (source.texture != null && source.texture.wrapMode != TextureWrapMode.Repeat));
+                borderWarning.text = type == Image.Type.Sliced ? "This sprite has no border."
+                    : "For more efficient tiling, use a sprite outside an atlas and set its texture wrap mode to Repeat.";
+                InspectorSection.SetVisible(borderWarning, showTiling && ((type == Image.Type.Sliced && noBorder) || inefficientTiling));
+                InspectorSection.SetVisible(filled, type == Image.Type.Filled);
+                var fill = (Image.FillMethod)method.intValue;
+                var names = fill switch
+                {
+                    Image.FillMethod.Horizontal => new[] { "Left", "Right" },
+                    Image.FillMethod.Vertical => new[] { "Bottom", "Top" },
+                    Image.FillMethod.Radial90 => new[] { "Bottom Left", "Top Left", "Top Right", "Bottom Right" },
+                    Image.FillMethod.Radial180 => new[] { "Bottom", "Left", "Top", "Right" },
+                    _ => new[] { "Bottom", "Right", "Top", "Left" }
+                };
+                origin.SetOptions(names.Select(name => new InspectorDropdown.Option(name)).ToArray(),
+                    originProperty.hasMultipleDifferentValues ? -1 : originProperty.intValue);
+                origin.SetEnabled(!method.hasMultipleDifferentValues);
+                InspectorSection.SetVisible(clockwise, fill > Image.FillMethod.Vertical);
+                var driven = image.rectTransform.drivenByObject is Slider slider && slider.fillRect == image.rectTransform;
+                amount.SetEnabled(!driven);
+                InspectorSection.SetVisible(drivenHint, driven);
+            }
+        }
+
+        private void AddShape(VisualElement root)
+        {
+            var section = InspectorSection.Add(root, SHAPE, SHAPE_STATE, BuildShapeBadges);
+            var mode = InspectorLayout.EnumDropdown(_cornerMode);
+            section.Add(mode);
+            var radius = InspectorLayout.Field(_uniformRadius, RADIUS.text, RADIUS.tooltip);
+            var edge = InspectorLayout.EnumDropdown(_roundedEdge);
+            section.Add(radius);
+            section.Add(edge);
+            var individual = new VisualElement();
+            individual.Add(InspectorLayout.Field(_cornerRadii.FindPropertyRelative(TOP_LEFT_PROPERTY), TOP_LEFT.text));
+            individual.Add(InspectorLayout.Field(_cornerRadii.FindPropertyRelative(TOP_RIGHT_PROPERTY), TOP_RIGHT.text));
+            individual.Add(InspectorLayout.Field(_cornerRadii.FindPropertyRelative(BOTTOM_LEFT_PROPERTY), BOTTOM_LEFT.text));
+            individual.Add(InspectorLayout.Field(_cornerRadii.FindPropertyRelative(BOTTOM_RIGHT_PROPERTY), BOTTOM_RIGHT.text));
+            section.Add(individual);
+            section.Add(InspectorLayout.Field(_borderWidth, BORDER.text, BORDER.tooltip));
+            section.Add(InspectorLayout.Field(_falloffDistance, FALLOFF.text, FALLOFF.tooltip));
+            mode.RegisterValueChangedCallback(_ => Refresh());
+            section.TrackPropertyValue(_cornerMode, _ => Refresh());
+            Refresh();
+
+            void Refresh()
+            {
+                var current = _cornerMode.hasMultipleDifferentValues ? (CornerMode?)null : (CornerMode)_cornerMode.intValue;
+                InspectorSection.SetVisible(radius, current is CornerMode.Uniform or CornerMode.Edge);
+                InspectorSection.SetVisible(edge, current == CornerMode.Edge);
+                InspectorSection.SetVisible(individual, current == CornerMode.Individual);
+            }
+        }
+
+        private void AddMasking(VisualElement root)
+        {
+            var section = InspectorSection.Add(root, MASKING, MASKING_STATE, BuildMaskingBadges);
+            section.Add(InspectorLayout.Checkbox(_maskable));
+            var enabled = InspectorLayout.AlignField(new Toggle(MASK_CHILDREN.text) { tooltip = MASK_CHILDREN.tooltip });
+            enabled.AddToClassList("zagora-checkbox");
+            section.Add(enabled);
+            var details = new VisualElement();
+            section.Add(details);
+            var previous = System.Array.Empty<Mask>();
+            enabled.RegisterValueChangedCallback(evt =>
+            {
+                foreach (var item in targets)
+                    if (item is ProceduralImage image)
+                        ManagedMask.SetMaskChildren(image.gameObject, evt.newValue);
+                Refresh();
+            });
+            section.schedule.Execute(Refresh).Every(200);
+
+            void Refresh()
+            {
+                var masks = targets.OfType<ProceduralImage>().Select(image => image.GetComponent<Mask>())
+                    .Where(mask => mask != null).ToArray();
+                enabled.showMixedValue = masks.Length > 0 && masks.Length != targets.Length;
+                enabled.SetValueWithoutNotify(masks.Length == targets.Length);
+                if (masks.SequenceEqual(previous))
+                    return;
+
+                previous = masks;
+                details.Unbind();
+                details.Clear();
+                if (masks.Length == 0)
+                    return;
+                var serialized = new SerializedObject(masks);
+                details.Add(InspectorLayout.Checkbox(serialized.FindProperty(ManagedMask.ShowMaskGraphicProperty),
+                    SHOW_MASK_GRAPHIC.text, SHOW_MASK_GRAPHIC.tooltip));
+                details.Bind(serialized);
+            }
+        }
+
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
@@ -163,14 +374,19 @@ namespace ProceduralUI.Editor
                 if (!GUI.Button(rect, NATIVE_SIZE))
                     return;
 
-                serializedObject.ApplyModifiedProperties();
-                foreach (var item in targets)
-                {
-                    var image = (ProceduralImage)item;
-                    Undo.RecordObject(image.rectTransform, NATIVE_SIZE);
-                    image.SetNativeSize();
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(image.rectTransform);
-                }
+                SetNativeSize();
+            }
+        }
+
+        private void SetNativeSize()
+        {
+            serializedObject.ApplyModifiedProperties();
+            foreach (var item in targets)
+            {
+                var image = (ProceduralImage)item;
+                Undo.RecordObject(image.rectTransform, NATIVE_SIZE);
+                image.SetNativeSize();
+                PrefabUtility.RecordPrefabInstancePropertyModifications(image.rectTransform);
             }
         }
 

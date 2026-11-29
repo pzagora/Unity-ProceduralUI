@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using Commons.Editor;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace ProceduralUI.Editor
 {
@@ -73,6 +76,47 @@ namespace ProceduralUI.Editor
                     EditorGUILayout.PropertyField(_blendMode);
                     EditorGUILayout.PropertyField(_intensity);
                 }
+            }
+        }
+
+        internal void AddTo(VisualElement root)
+        {
+            var section = InspectorSection.Add(root, TITLE, STATE, BuildBadges);
+            section.Add(InspectorLayout.Checkbox(_enabled));
+            var details = new VisualElement();
+            section.Add(details);
+            details.Add(InspectorLayout.EnumDropdown(_type));
+            var linear = AddColors(InspectorLayout.Field(_startColor, START.text, START.tooltip),
+                InspectorLayout.Field(_endColor, END.text, END.tooltip));
+            var corners = AddColors(InspectorLayout.Field(_topLeft), InspectorLayout.Field(_topRight),
+                InspectorLayout.Field(_bottomLeft), InspectorLayout.Field(_bottomRight));
+            var ramp = AddColors(InspectorLayout.Field(_ramp));
+            var angle = InspectorLayout.Range(_angle, 0, 360);
+            angle.tooltip = ANGLE.tooltip;
+            details.Add(angle);
+            details.Add(InspectorLayout.EnumDropdown(_blendMode));
+            details.Add(InspectorLayout.Range(_intensity, 0, 1));
+            section.TrackSerializedObjectValue(_enabled.serializedObject, _ => Refresh());
+            section.RegisterCallback<ChangeEvent<bool>>(_ => section.schedule.Execute(Refresh));
+            section.RegisterCallback<ChangeEvent<int>>(_ => section.schedule.Execute(Refresh));
+            Refresh();
+
+            VisualElement AddColors(params VisualElement[] fields)
+            {
+                var group = new VisualElement();
+                foreach (var field in fields)
+                    group.Add(field);
+                details.Add(group);
+                return group;
+            }
+
+            void Refresh()
+            {
+                InspectorSection.SetVisible(details, !_enabled.hasMultipleDifferentValues && _enabled.boolValue);
+                var mode = _type.hasMultipleDifferentValues ? (GradientType?)null : (GradientType)_type.intValue;
+                InspectorSection.SetVisible(linear, mode == GradientType.Linear);
+                InspectorSection.SetVisible(corners, mode == GradientType.Corners);
+                InspectorSection.SetVisible(ramp, mode == GradientType.Ramp);
             }
         }
 

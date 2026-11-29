@@ -1,6 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
+using Commons.Editor;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace ProceduralUI.Editor
 {
@@ -19,6 +23,107 @@ namespace ProceduralUI.Editor
         private static readonly GUIContent SPREAD = new("Spread", "Extra padding grown around the shape before blurring, in local UI units.");
 
         internal ShadowInspector(UnityEditor.Editor editor) => _editor = editor;
+
+        internal void AddTo(VisualElement root)
+        {
+            var section = InspectorSection.Add(root, TITLE, STATE, BuildBadges);
+            var enabled = InspectorLayout.AlignField(new Toggle(ENABLED.text));
+            enabled.AddToClassList("zagora-checkbox");
+            section.Add(enabled);
+            var fields = new VisualElement();
+            section.Add(fields);
+            var current = System.Array.Empty<UIShadow>();
+            enabled.RegisterValueChangedCallback(evt =>
+            {
+                foreach (var target in _editor.targets)
+                    if (target is ProceduralImage image)
+                        ManagedShadow.SetEnabled(image.gameObject, evt.newValue);
+                EditorApplication.QueuePlayerLoopUpdate();
+                Refresh();
+            });
+            section.schedule.Execute(Refresh).Every(200);
+
+            void Refresh()
+            {
+                var shadows = _editor.targets.OfType<ProceduralImage>().Select(image => image.GetComponent<UIShadow>())
+                    .Where(shadow => shadow != null).ToArray();
+                enabled.showMixedValue = shadows.Length > 0 && shadows.Length != _editor.targets.Length;
+                enabled.SetValueWithoutNotify(shadows.Length == _editor.targets.Length);
+                if (shadows.SequenceEqual(current))
+                    return;
+
+                current = shadows;
+                fields.Unbind();
+                fields.Clear();
+                if (shadows.Length > 0)
+                    AddFields(fields, shadows);
+            }
+        }
+
+        private static void AddFields(VisualElement fields, UIShadow[] shadows)
+        {
+            var serialized = new SerializedObject(shadows);
+            var sample = serialized.FindProperty("sampleContentColor");
+            var color = serialized.FindProperty("color");
+            var sampling = InspectorLayout.Checkbox(sample, SAMPLE.text, SAMPLE.tooltip);
+            var colorField = InspectorLayout.Field(color, COLOR.text, COLOR.tooltip);
+            var strength = InspectorLayout.Range(STRENGTH.text, 0, 1);
+            strength.tooltip = STRENGTH.tooltip;
+            fields.Add(sampling);
+            fields.Add(colorField);
+            fields.Add(strength);
+            fields.Add(InspectorLayout.Field(serialized.FindProperty("offset"), OFFSET.text, OFFSET.tooltip));
+            fields.Add(InspectorLayout.Field(serialized.FindProperty("size"), SIZE.text, SIZE.tooltip));
+            fields.Add(InspectorLayout.Field(serialized.FindProperty("spread"), SPREAD.text, SPREAD.tooltip));
+            strength.RegisterValueChangedCallback(evt =>
+            {
+                serialized.UpdateIfRequiredOrScript();
+                var mixed = color.hasMultipleDifferentValues;
+                if (!mixed)
+                    SetAlpha(color, evt.newValue);
+                else
+                {
+                    foreach (var shadow in shadows)
+                    {
+                        using var single = new SerializedObject(shadow);
+                        SetAlpha(single.FindProperty("color"), evt.newValue);
+                    }
+                }
+                RefreshShadows();
+            });
+            sampling.RegisterValueChangedCallback(evt => ShowColor(!evt.newValue));
+            fields.TrackSerializedObjectValue(serialized, _ =>
+            {
+                ShowColor(sample.hasMultipleDifferentValues || !sample.boolValue);
+                RefreshShadows();
+            });
+            fields.Bind(serialized);
+            ShowColor(sample.hasMultipleDifferentValues || !sample.boolValue);
+
+            static void SetAlpha(SerializedProperty property, float alpha)
+            {
+                var value = property.colorValue;
+                value.a = alpha;
+                property.colorValue = value;
+                property.serializedObject.ApplyModifiedProperties();
+            }
+
+            void ShowColor(bool showColor)
+            {
+                InspectorSection.SetVisible(colorField, showColor);
+                InspectorSection.SetVisible(strength, !showColor);
+                strength.SetValueWithoutNotify(color.colorValue.a);
+                strength.showMixedValue = color.hasMultipleDifferentValues;
+            }
+
+            void RefreshShadows()
+            {
+                foreach (var shadow in shadows)
+                    if (shadow != null)
+                        shadow.Refresh();
+                EditorApplication.QueuePlayerLoopUpdate();
+            }
+        }
 
         internal void Draw()
         {

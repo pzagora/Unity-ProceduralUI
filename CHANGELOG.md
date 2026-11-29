@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.2]
+
+- Use the shared Zagora inspector layout for Procedural Image and UI Gradient, including animated section headers.
+
 ## [1.1.1]
 
 - Fixed `UIGradient.cs` metadata by removing stale Asset Store importer data while preserving the existing asset GUID.
