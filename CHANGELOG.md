@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.1]
+
+- Fixed `UIGradient.cs` metadata by removing stale Asset Store importer data while preserving the existing asset GUID.
+
 ## [1.1.0]
 
 - Added folded-state summary badges to the section headers. Collapsed Shape, Gradient, Shadow, Interaction and Masking sections show right-aligned glyphs with tooltips for their enabled settings, and hide automatically when the inspector is too narrow to show them without overlapping the title.
