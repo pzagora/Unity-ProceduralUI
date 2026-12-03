@@ -77,6 +77,8 @@ image.Gradient.Angle = 90f;
 
 `CornerRadii` uses clockwise order from the top left: X = top left, Y = top right, Z = bottom right, W = bottom left.
 
+`image.Texture` (**Source Texture** in the inspector) draws any `Texture` instead of the sprite, such as a `RenderTexture` or a live `WebCamTexture`, with the same procedural shape. It covers the whole texture; rotate or flip the image's transform to orient it. Clear it to return to the sprite.
+
 Gradient property changes dirty the mesh automatically. Use `image.Gradient.SetRamp(ramp)` to replace the color ramp; it copies the supplied keys so later mutations cannot silently bypass invalidation. `CopyRamp()` returns an editable copy. Copying or replacing a ramp allocates key arrays; normal rebuilds reuse the cached keys and mesh buffers.
 
 The serialized settings use a struct so Unity animation clips can bind fields such as `gradient.angle`, `gradient.intensity` and `gradient.startColor.r`. The `image.Gradient` API is a stable wrapper over those settings and continues to access the current values after Undo or serialization changes.

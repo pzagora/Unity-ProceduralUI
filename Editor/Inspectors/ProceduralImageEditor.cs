@@ -65,6 +65,8 @@ namespace ProceduralUI.Editor
         private const string BOTTOM_RIGHT_PROPERTY = "z";
         private const string BOTTOM_LEFT_PROPERTY = "w";
         private const string GRADIENT_PROPERTY = "gradient";
+        private const string TEXTURE_PROPERTY = "texture";
+        private const string SOURCE_TEXTURE = "Source Texture";
         private const string RAYCAST_TARGET_PROPERTY = "m_RaycastTarget";
         private const string MASKABLE_PROPERTY = "m_Maskable";
         private const string SHAPE_STATE = "ProceduralUI.Inspector.Shape";
@@ -130,6 +132,7 @@ namespace ProceduralUI.Editor
             var section = InspectorLayout.AddFoldoutSection(root, APPEARANCE, "ProceduralUI.Inspector.Appearance");
             var sprite = InspectorLayout.AlignField(new ObjectField(SOURCE_SPRITE.text) { objectType = typeof(Sprite), allowSceneObjects = false });
             section.Add(sprite);
+            section.Add(InspectorLayout.Field(serializedObject.FindProperty(TEXTURE_PROPERTY), SOURCE_TEXTURE));
             section.Add(InspectorLayout.Field(m_Color));
             section.Add(InspectorLayout.Field(m_Material));
             var materialWarning = InspectorLayout.Hint(MATERIAL_WARNING);
@@ -365,6 +368,7 @@ namespace ProceduralUI.Editor
 
             EditorGUI.showMixedValue = false;
             EditorGUI.EndProperty();
+            EditorGUILayout.PropertyField(serializedObject.FindProperty(TEXTURE_PROPERTY), new GUIContent(SOURCE_TEXTURE));
         }
 
         private void DrawNativeSize()

@@ -16,6 +16,7 @@ namespace ProceduralUI
         [SerializeField, Min(0)] private float borderWidth;
         [SerializeField, Min(0)] private float falloffDistance = 1f;
         [SerializeField] private GradientSettings gradient = GradientSettings.Create();
+        [SerializeField] private Texture texture;
 
         private GradientMeshRenderer _gradientRenderer;
 
@@ -58,6 +59,21 @@ namespace ProceduralUI
             get => falloffDistance;
             set => SetValue(ref falloffDistance, Mathf.Max(0, value));
         }
+
+        public Texture Texture
+        {
+            get => texture;
+            set
+            {
+                if (texture == value)
+                    return;
+
+                texture = value;
+                SetMaterialDirty();
+            }
+        }
+
+        public override Texture mainTexture => texture ? texture : base.mainTexture;
 
         public override Material defaultMaterial => ProceduralImageAssets.Material;
 
