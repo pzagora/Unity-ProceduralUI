@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0]
+
+### Added
+
+- `ProceduralImage.Texture` (**Source Texture** in the inspector) draws an arbitrary `Texture`, such as a `RenderTexture` or `WebCamTexture`, instead of the sprite while keeping the procedural shape.
+
 ## [1.1.3]
 
 ### Fixed
