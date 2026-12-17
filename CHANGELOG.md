@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0]
+
+### Added
+
+- Editor color slot extension point: an `IColorSlotExtension` can add UI under the Color, gradient and shadow color fields of the Procedural Image and UI Gradient inspectors, and hide a field while it provides the color.
+
+### Fixed
+
+- The Shadow and Masking inspector sections no longer throw `MissingReferenceException` after an inspected Procedural Image is destroyed.
+
 ## [1.2.0]
 
 ### Added

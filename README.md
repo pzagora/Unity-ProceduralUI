@@ -58,6 +58,14 @@ The **Masking** section has a **Mask Children** toggle that adds or removes a st
 
 This reuses Unity's stencil masking rather than reimplementing it, so it behaves exactly like a hand-added `Mask`. The clipped region follows the shape's rendered alpha, so rounded corners clip rounded. For rectangular, performance-oriented clipping of large scrolling areas, prefer `RectMask2D`.
 
+## Inspector color slots
+
+Editor code can extend the Color, gradient and shadow color fields by implementing `ProceduralUI.Editor.IColorSlotExtension`.
+Implementations are discovered automatically and need a public parameterless constructor. `CreateSlot` receives a
+`ColorSlotContext` with the slot, its label and the inspected objects, returns UI shown under the field, and can call
+`SetOverridden(true)` to hide the field while the color comes from elsewhere. Unity MVVM Theming uses this for theme
+token slots.
+
 ## Runtime API
 
 ```csharp

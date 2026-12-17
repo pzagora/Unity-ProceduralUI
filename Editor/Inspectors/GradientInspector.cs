@@ -86,11 +86,16 @@ namespace ProceduralUI.Editor
             var details = new VisualElement();
             section.Add(details);
             details.Add(InspectorLayout.EnumDropdown(_type));
-            var linear = AddColors(InspectorLayout.Field(_startColor, START.text, START.tooltip),
-                InspectorLayout.Field(_endColor, END.text, END.tooltip));
-            var corners = AddColors(InspectorLayout.Field(_topLeft), InspectorLayout.Field(_topRight),
-                InspectorLayout.Field(_bottomLeft), InspectorLayout.Field(_bottomRight));
-            var ramp = AddColors(InspectorLayout.Field(_ramp));
+            var targets = _enabled.serializedObject.targetObjects;
+            var linear = AddColors(
+                (InspectorLayout.Field(_startColor, START.text, START.tooltip), ColorSlot.GradientStart, START.text),
+                (InspectorLayout.Field(_endColor, END.text, END.tooltip), ColorSlot.GradientEnd, END.text));
+            var corners = AddColors(
+                (InspectorLayout.Field(_topLeft), ColorSlot.GradientTopLeft, _topLeft.displayName),
+                (InspectorLayout.Field(_topRight), ColorSlot.GradientTopRight, _topRight.displayName),
+                (InspectorLayout.Field(_bottomLeft), ColorSlot.GradientBottomLeft, _bottomLeft.displayName),
+                (InspectorLayout.Field(_bottomRight), ColorSlot.GradientBottomRight, _bottomRight.displayName));
+            var ramp = AddColors((InspectorLayout.Field(_ramp), ColorSlot.GradientRamp, _ramp.displayName));
             var angle = InspectorLayout.Range(_angle, 0, 360);
             angle.tooltip = ANGLE.tooltip;
             details.Add(angle);
@@ -101,11 +106,11 @@ namespace ProceduralUI.Editor
             section.RegisterCallback<ChangeEvent<int>>(_ => section.schedule.Execute(Refresh));
             Refresh();
 
-            VisualElement AddColors(params VisualElement[] fields)
+            VisualElement AddColors(params (VisualElement field, ColorSlot slot, string label)[] fields)
             {
                 var group = new VisualElement();
-                foreach (var field in fields)
-                    group.Add(field);
+                foreach (var (field, slot, label) in fields)
+                    ColorSlotField.Add(group, field, slot, label, targets);
                 details.Add(group);
                 return group;
             }

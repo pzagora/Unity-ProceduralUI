@@ -36,7 +36,7 @@ namespace ProceduralUI.Editor
             enabled.RegisterValueChangedCallback(evt =>
             {
                 foreach (var target in _editor.targets)
-                    if (target is ProceduralImage image)
+                    if (target is ProceduralImage image && image)
                         ManagedShadow.SetEnabled(image.gameObject, evt.newValue);
                 EditorApplication.QueuePlayerLoopUpdate();
                 Refresh();
@@ -45,10 +45,13 @@ namespace ProceduralUI.Editor
 
             void Refresh()
             {
-                var shadows = _editor.targets.OfType<ProceduralImage>().Select(image => image.GetComponent<UIShadow>())
-                    .Where(shadow => shadow != null).ToArray();
-                enabled.showMixedValue = shadows.Length > 0 && shadows.Length != _editor.targets.Length;
-                enabled.SetValueWithoutNotify(shadows.Length == _editor.targets.Length);
+                var images = _editor.targets.OfType<ProceduralImage>().Where(image => image).ToArray();
+                if (images.Length == 0)
+                    return;
+
+                var shadows = images.Select(image => image.GetComponent<UIShadow>()).Where(shadow => shadow).ToArray();
+                enabled.showMixedValue = shadows.Length > 0 && shadows.Length != images.Length;
+                enabled.SetValueWithoutNotify(shadows.Length == images.Length);
                 if (shadows.SequenceEqual(current))
                     return;
 
@@ -66,11 +69,11 @@ namespace ProceduralUI.Editor
             var sample = serialized.FindProperty("sampleContentColor");
             var color = serialized.FindProperty("color");
             var sampling = InspectorLayout.Checkbox(sample, SAMPLE.text, SAMPLE.tooltip);
-            var colorField = InspectorLayout.Field(color, COLOR.text, COLOR.tooltip);
             var strength = InspectorLayout.Range(STRENGTH.text, 0, 1);
             strength.tooltip = STRENGTH.tooltip;
             fields.Add(sampling);
-            fields.Add(colorField);
+            var colorSlot = ColorSlotField.Add(fields, InspectorLayout.Field(color, COLOR.text, COLOR.tooltip), ColorSlot.ShadowColor,
+                COLOR.text, shadows);
             fields.Add(strength);
             fields.Add(InspectorLayout.Field(serialized.FindProperty("offset"), OFFSET.text, OFFSET.tooltip));
             fields.Add(InspectorLayout.Field(serialized.FindProperty("size"), SIZE.text, SIZE.tooltip));
@@ -110,7 +113,7 @@ namespace ProceduralUI.Editor
 
             void ShowColor(bool showColor)
             {
-                InspectorSection.SetVisible(colorField, showColor);
+                colorSlot.SetVisible(showColor);
                 InspectorSection.SetVisible(strength, !showColor);
                 strength.SetValueWithoutNotify(color.colorValue.a);
                 strength.showMixedValue = color.hasMultipleDifferentValues;

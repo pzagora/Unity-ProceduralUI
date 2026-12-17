@@ -133,7 +133,7 @@ namespace ProceduralUI.Editor
             var sprite = InspectorLayout.AlignField(new ObjectField(SOURCE_SPRITE.text) { objectType = typeof(Sprite), allowSceneObjects = false });
             section.Add(sprite);
             section.Add(InspectorLayout.Field(serializedObject.FindProperty(TEXTURE_PROPERTY), SOURCE_TEXTURE));
-            section.Add(InspectorLayout.Field(m_Color));
+            ColorSlotField.Add(section, InspectorLayout.Field(m_Color), ColorSlot.Color, m_Color.displayName, targets);
             section.Add(InspectorLayout.Field(m_Material));
             var materialWarning = InspectorLayout.Hint(MATERIAL_WARNING);
             section.Add(materialWarning);
@@ -279,7 +279,7 @@ namespace ProceduralUI.Editor
             enabled.RegisterValueChangedCallback(evt =>
             {
                 foreach (var item in targets)
-                    if (item is ProceduralImage image)
+                    if (item is ProceduralImage image && image)
                         ManagedMask.SetMaskChildren(image.gameObject, evt.newValue);
                 Refresh();
             });
@@ -287,10 +287,13 @@ namespace ProceduralUI.Editor
 
             void Refresh()
             {
-                var masks = targets.OfType<ProceduralImage>().Select(image => image.GetComponent<Mask>())
-                    .Where(mask => mask != null).ToArray();
-                enabled.showMixedValue = masks.Length > 0 && masks.Length != targets.Length;
-                enabled.SetValueWithoutNotify(masks.Length == targets.Length);
+                var images = targets.OfType<ProceduralImage>().Where(image => image).ToArray();
+                if (images.Length == 0)
+                    return;
+
+                var masks = images.Select(image => image.GetComponent<Mask>()).Where(mask => mask).ToArray();
+                enabled.showMixedValue = masks.Length > 0 && masks.Length != images.Length;
+                enabled.SetValueWithoutNotify(masks.Length == images.Length);
                 if (masks.SequenceEqual(previous))
                     return;
 
